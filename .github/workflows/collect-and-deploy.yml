@@ -1,0 +1,105 @@
+name: Collect and deploy
+
+# Manual only. "full" collects from the Algolia HN API, analyses, and deploys.
+# "site-only" skips collection and redeploys the dashboard using the
+# aggregates.json saved by the most recent successful full run.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "full = collect + analyse + deploy; site-only = redeploy dashboard from last saved aggregates"
+        type: choice
+        options: [full, site-only]
+        default: full
+
+permissions:
+  contents: read
+  actions: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Unit tests
+        run: python -m pytest -q
+
+      # ---------------- full mode ----------------
+      - name: Collect and analyse (raw text stays in this job's memory)
+        if: inputs.mode == 'full'
+        run: python -m hnreading.pipeline --out site/data
+
+      - name: Privacy check on output
+        if: inputs.mode == 'full'
+        run: python -m hnreading.check site/data/aggregates.json
+
+      - name: Save aggregates for site-only runs
+        if: inputs.mode == 'full'
+        uses: actions/upload-artifact@v7
+        with:
+          name: aggregates
+          path: site/data/aggregates.json
+          retention-days: 90
+          if-no-files-found: error
+
+      # ---------------- site-only mode ----------------
+      - name: Find last saved aggregates
+        id: find
+        if: inputs.mode == 'site-only'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run_id=$(gh api "repos/${{ github.repository }}/actions/artifacts?name=aggregates&per_page=20" \
+            --jq '[.artifacts[] | select(.expired == false)] | sort_by(.created_at) | last | .workflow_run.id // empty')
+          if [ -z "$run_id" ]; then
+            echo "::error::No saved aggregates found (none yet, or expired after 90 days). Run this workflow with mode=full first."
+            exit 1
+          fi
+          echo "Using aggregates from run $run_id"
+          echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
+
+      - name: Download saved aggregates
+        if: inputs.mode == 'site-only'
+        uses: actions/download-artifact@v8
+        with:
+          name: aggregates
+          path: site/data
+          run-id: ${{ steps.find.outputs.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Privacy check on downloaded aggregates
+        if: inputs.mode == 'site-only'
+        run: python -m hnreading.check site/data/aggregates.json
+
+      # ---------------- both ----------------
+      - uses: actions/configure-pages@v6
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

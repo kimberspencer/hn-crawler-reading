@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Hacker News on AI crawlers and crawler files</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="viz-root">
+<header class="page-head">
+  <h1>Hacker News on AI crawlers and crawler files</h1>
+  <p class="sub" id="range">Loading…</p>
+  <p class="lede">Stories that mention llms.txt, AI crawlers and robots.txt, or pay per crawl, plus a capped sample of each thread's comments. This page shows counts, terms and story titles. It doesn't interpret them.</p>
+  <nav aria-label="Sections">
+    <a href="#timeline">Timeline</a>
+    <a href="#topics">Topics</a>
+    <a href="#distinctive">Distinctive terms</a>
+    <a href="#tone">Tone</a>
+    <a href="#coverage">Coverage</a>
+    <a href="#method">Method</a>
+  </nav>
+</header>
+
+<main>
+<section id="timeline" class="card">
+  <h2>Timeline by quarter</h2>
+  <p class="note">Each line is one term group. A story that matches two groups counts in both. The last quarter is still in progress, so its segment is dashed.</p>
+  <div class="controls" role="radiogroup" aria-label="Count">
+    <button type="button" role="radio" data-measure="stories" aria-checked="true">Stories</button>
+    <button type="button" role="radio" data-measure="comments" aria-checked="false">Comments (after cap)</button>
+  </div>
+  <div class="legend" id="timeline-legend"></div>
+  <div class="chart" id="timeline-chart"></div>
+  <details><summary>Table view</summary><div class="table-wrap" id="timeline-table"></div></details>
+</section>
+
+<section id="topics" class="card">
+  <h2>Topics</h2>
+  <p class="note" id="topics-note"></p>
+  <div class="topic-grid" id="topic-grid"></div>
+</section>
+
+<section id="distinctive" class="card">
+  <h2>Distinctive terms by group</h2>
+  <p class="note" id="distinctive-note"></p>
+  <div class="dist-grid" id="dist-grid"></div>
+</section>
+
+<section id="tone" class="card">
+  <h2>Tone of wording</h2>
+  <p class="note strong" id="tone-note"></p>
+  <div class="legend" id="tone-legend"></div>
+  <div id="tone-bars"></div>
+  <details><summary>Table view, by quarter</summary><div class="table-wrap" id="tone-table"></div></details>
+</section>
+
+<section id="coverage" class="card">
+  <h2>Coverage</h2>
+  <div class="stats" id="cov-stats"></div>
+  <h3>By term</h3>
+  <p class="note">"Algolia hits" are what the search returned. A hit is kept only if the exact term appears in its title or text. "URL only" hits had the term only in the link and are excluded. "Rejected" hits are typo-tolerant near-matches. Comments are counted after the per-thread cap.</p>
+  <div class="table-wrap" id="cov-terms"></div>
+  <h3>By group</h3>
+  <div class="table-wrap" id="cov-groups"></div>
+  <h3>Group overlap (stories)</h3>
+  <div class="table-wrap" id="cov-overlap"></div>
+  <h3>By thread</h3>
+  <p class="note" id="cov-thread-note"></p>
+  <div class="table-wrap" id="cov-threads"></div>
+  <button type="button" id="threads-more" class="link-btn"></button>
+</section>
+
+<section id="method" class="card">
+  <h2>Method</h2>
+  <div id="method-body"></div>
+</section>
+</main>
+<footer class="page-foot">
+  <p>No usernames, post links, IDs or comment text are published here. Story titles are shown as plain text.</p>
+</footer>
+<div class="tooltip" id="tooltip" role="status" aria-live="polite" hidden></div>
+</div>
+<script src="vendor/d3.v7.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
