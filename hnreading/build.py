@@ -73,6 +73,8 @@ def assemble(corpus: Corpus, res: dict) -> dict:
                            "terms": [{k: x[k] for k in ("term", "z", "count", "per_10k", "rest_per_10k")}
                                      for x in v["terms"]]}
                        for g, v in res["distinctive"]["groups"].items()},
+            "excluded": [{k: x[k] for k in ("group", "stories", "comments", "reason")}
+                         for x in res["distinctive"]["excluded"]],
         },
         "coverage": {
             **{k: cov[k] for k in ("documents", "stories", "comments", "comment_cap",

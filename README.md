@@ -53,7 +53,8 @@ counted as "URL only".
   `{"topics": {"1": "server load"}}`, and appear after the terms.
 - **Timeline:** stories and comments per quarter, per group and per term.
 - **Distinctive terms:** log-odds ratio with an informative Dirichlet prior
-  (Monroe et al. 2008), each group compared with all documents outside it.
+  (Monroe et al. 2008), llms.txt vs. the AI crawlers group. Pay per crawl is
+  excluded because its sample is too small; the dashboard states its counts.
 - **Coverage:** counts per term and per group, group overlap, and each thread's
   share of the corpus.
 

@@ -41,9 +41,17 @@ def test_outputs_shapes(result):
 
 def test_distinctive_sign(result):
     _, _, out = result
-    terms = {t["term"]: t["z"] for t in out["distinctive"]["groups"]["ai_crawlers"]["terms"]}
+    D = out["distinctive"]
+    assert set(D["groups"]) == {"llms_txt", "ai_crawlers"}
     # the search terms themselves are never reported
-    assert not {"gptbot", "claudebot", "crawlers", "llms.txt", "robots.txt"} & set(terms)
+    for g in D["groups"].values():
+        terms = {t["term"] for t in g["terms"]}
+        assert not {"gptbot", "claudebot", "crawlers", "llms.txt", "robots.txt"} & terms
+    # pay per crawl is excluded, with counts matching the coverage panel
+    cov = {g["group"]: g for g in out["coverage"]["groups"]}["pay_per_crawl"]
+    assert D["excluded"] == [{"group": "pay_per_crawl", "stories": cov["stories"],
+                              "comments": cov["comments"], "reason": "sample too small"}]
+    assert cov["stories"] > 0
 
 
 def test_search_terms_not_in_topics(result):

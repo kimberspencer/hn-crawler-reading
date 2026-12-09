@@ -255,13 +255,14 @@
   function renderDistinctive() {
     const D = DATA.distinctive;
     d3.select("#distinctive-note").text(
-      "Words used more in one group than in every document outside that group, measured as a log-odds ratio with an " +
+      "Words used more in one group than in the other, measured as a log-odds ratio with an " +
       "informative Dirichlet prior (Monroe, Colaresi & Quinn 2008). Bars show the z-score, and the number on the right is " +
-      "the raw count. The search terms themselves and stopwords are excluded. Small groups produce smaller z-scores, so " +
-      "compare the order within a column, not bar lengths across columns.");
+      "the raw count. The search terms themselves and stopwords are excluded. A story that matches both groups, and its " +
+      "comments, counts toward both columns. The smaller group produces smaller z-scores, so compare the " +
+      "order within a column, not bar lengths across columns.");
     const grid = d3.select("#dist-grid").html("");
     const zmax = d3.max(Object.values(D.groups), (g) => d3.max(g.terms, (t) => t.z)) || 1;
-    DATA.groups.forEach((g) => {
+    DATA.groups.filter((g) => D.groups[g.key]).forEach((g) => {
       const G = D.groups[g.key];
       const col = grid.append("div").attr("class", "dist-col");
       const h = col.append("h3");
@@ -271,7 +272,7 @@
       if (!G.terms.length) col.append("p").attr("class", "note").text("Not enough text in this group.");
       G.terms.forEach((t) => {
         const r = col.append("div").attr("class", "dist-row").attr("tabindex", 0)
-          .attr("aria-label", `${t.term}: z ${t.z.toFixed(1)}, count ${t.count}, ${t.per_10k} per 10k tokens here vs ${t.rest_per_10k} outside`);
+          .attr("aria-label", `${t.term}: z ${t.z.toFixed(1)}, count ${t.count}, ${t.per_10k} per 10k tokens here vs ${t.rest_per_10k} in the other group`);
         r.append("span").attr("class", "t").text(t.term);
         r.append("div").attr("class", "b").style("background", groupColor[g.key])
           .style("width", `${Math.max(1, (100 * Math.max(0, t.z)) / zmax)}%`);
@@ -279,7 +280,7 @@
         const tt = (evt) => showTip(evt, (s) => {
           s.append("div").attr("class", "tt-h").text(`${t.term} · ${g.label}`);
           [["z-score", t.z.toFixed(2)], ["count", fmt(t.count)], ["per 10k tokens, this group", t.per_10k],
-           ["per 10k tokens, outside", t.rest_per_10k]].forEach(([k, v]) => {
+           ["per 10k tokens, other group", t.rest_per_10k]].forEach(([k, v]) => {
             const rr = s.append("div").attr("class", "tt-r");
             rr.append("b").text(v);
             rr.append("span").attr("class", "tt-s").text(k);
@@ -288,6 +289,9 @@
         r.on("pointermove", tt).on("pointerleave", hideTip).on("focus", tt).on("blur", hideTip);
       });
     });
+    d3.select("#distinctive-excluded").text((D.excluded || []).map((x) =>
+      `${groupLabel[x.group]} is excluded from this comparison because its sample is too small ` +
+      `(${fmt(x.stories)} ${x.stories === 1 ? "story" : "stories"}, ${fmt(x.comments)} ${x.comments === 1 ? "comment" : "comments"}).`).join(" "));
   }
 
   // ------------------------------------------------------------ tone
@@ -414,7 +418,9 @@
       `Topics: TF-IDF (unigrams and bigrams, min_df ${TP.params.min_df}, max_df ${TP.params.max_df}, sublinear tf), then NMF with k = ${TP.k}, nndsvd init and a fixed random state. ` +
         "Topics come from word co-occurrence, not meaning. Refitting on new data can reorder them or change them.",
       "Tone: vaderSentiment's compound score for each document. VADER is a word list tuned on social media, and it measures tone of wording, not stance or agreement.",
-      `Distinctive terms: ${DATA.distinctive.method}. Words must appear at least ${DATA.distinctive.min_count} times in the whole corpus.`,
+      `Distinctive terms: ${DATA.distinctive.method}. Only documents in those two groups take part, and words must appear at least ` +
+        `${DATA.distinctive.min_count} times across them. ` +
+        (DATA.distinctive.excluded || []).map((x) => `${groupLabel[x.group]} is left out because its sample is too small.`).join(" "),
       "No language model reads or summarises the posts. Collected text is treated as data only, and nothing in it is followed as an instruction.",
       "Not published: usernames, pseudonyms, post IDs, links to threads, story body text and comment text. Raw text exists only inside the collection job's memory and is not stored. There is no download or export.",
     ];

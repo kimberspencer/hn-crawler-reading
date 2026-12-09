@@ -121,7 +121,7 @@ td.nowrap { white-space: nowrap; }
 .gshare-row .v { text-align: right; font-variant-numeric: tabular-nums; color: var(--text-primary); }
 .topic ul { margin: 2px 0 0; padding-left: 18px; font-size: 13px; }
 
-.dist-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.dist-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; margin-bottom: 14px; }
 @media (max-width: 860px) { .dist-grid { grid-template-columns: 1fr; } }
 .dist-col h3 { margin: 0 0 2px; display: flex; align-items: center; gap: 6px; }
 .dist-col .meta { color: var(--text-secondary); font-size: 12px; margin-bottom: 8px; }

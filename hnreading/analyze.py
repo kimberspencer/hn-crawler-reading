@@ -26,6 +26,10 @@ TOP_TOPIC_TERMS = 15
 TOP_DISTINCT = 25
 HANDLE_SCRUB_MAX_DF = 50   # handles that are rarer than this as tokens are scrubbed
 VADER_POS, VADER_NEG = 0.05, -0.05
+# Distinctive terms compare these two groups only. Pay per crawl is left out
+# on purpose: its sample (single-digit stories) is too small for the method.
+DISTINCTIVE_GROUPS = ("llms_txt", "ai_crawlers")
+DISTINCTIVE_EXCLUDED = {"pay_per_crawl": "sample too small"}
 
 TONE_NOTE = ("VADER scores the tone of the wording, not the writer's stance. "
              "A sarcastic or technical comment can score positive while opposing "
@@ -227,9 +231,15 @@ def timeline(docs: list[Doc], corpus: Corpus, quarters: list[str]) -> dict:
 
 def distinctive(docs: list[Doc], vocab: Vocab, min_count: int = 5) -> dict:
     """Log-odds ratio with an informative Dirichlet prior (Monroe, Colaresi &
-    Quinn 2008). Each group is compared with all documents outside it; the
-    prior is the whole corpus's counts."""
-    counts = {g: Counter() for g in GROUPS}
+    Quinn 2008), llms.txt vs. the AI crawlers group. Only documents in one of
+    those two groups take part, and they also form the prior. A document in
+    both groups counts on the "this group" side of each comparison."""
+    excluded = [{"group": g, "reason": why,
+                 "stories": sum(d.kind == "story" and g in d.groups for d in docs),
+                 "comments": sum(d.kind == "comment" and g in d.groups for d in docs)}
+                for g, why in DISTINCTIVE_EXCLUDED.items()]
+    docs = [d for d in docs if d.groups & set(DISTINCTIVE_GROUPS)]
+    counts = {g: Counter() for g in DISTINCTIVE_GROUPS}
     total = Counter()
     doc_counts = []
     for d in docs:
@@ -237,13 +247,13 @@ def distinctive(docs: list[Doc], vocab: Vocab, min_count: int = 5) -> dict:
         doc_counts.append(c)
         total.update(c)
     for d, c in zip(docs, doc_counts):
-        for g in d.groups:
+        for g in d.groups & set(DISTINCTIVE_GROUPS):
             counts[g].update(c)
     vocab_words = [w for w, n in total.items() if n >= min_count]
     a0 = sum(total[w] for w in vocab_words)
     out = {}
-    for g in GROUPS:
-        rest = Counter()
+    for g in DISTINCTIVE_GROUPS:
+        rest = Counter()   # documents in the other group and not in this one
         for d, c in zip(docs, doc_counts):
             if g not in d.groups:
                 rest.update(c)
@@ -267,8 +277,8 @@ def distinctive(docs: list[Doc], vocab: Vocab, min_count: int = 5) -> dict:
                        "rest_per_10k": round(1e4 * yj / nj, 2) if nj else 0}
                       for z, w, yi, yj in rows[:TOP_DISTINCT] if yi > 0],
         }
-    return {"method": "log-odds ratio, informative Dirichlet prior; group vs. all documents outside it",
-            "min_count": min_count, "groups": out}
+    return {"method": "log-odds ratio, informative Dirichlet prior; llms.txt vs. AI crawlers group",
+            "min_count": min_count, "groups": out, "excluded": excluded}
 
 
 # ---------------------------------------------------------------- coverage
