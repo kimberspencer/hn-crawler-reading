@@ -69,6 +69,7 @@ def assemble(corpus: Corpus, res: dict) -> dict:
         "distinctive": {
             "method": res["distinctive"]["method"],
             "min_count": res["distinctive"]["min_count"],
+            "min_threads": res["distinctive"]["min_threads"],
             "groups": {g: {"tokens": v["tokens"],
                            "terms": [{k: x[k] for k in ("term", "z", "count", "per_10k", "rest_per_10k")}
                                      for x in v["terms"]]}

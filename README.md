@@ -48,13 +48,17 @@ counted as "URL only".
 - **Tone:** vaderSentiment compound score per document. *Tone is not stance.*
 - **Topics:** one TF-IDF + NMF model (k = 10) over all documents, with an
   aggressive stopword list (`hnreading/stopwords.txt` plus scikit-learn's
-  English list plus the search terms). The dashboard shows raw top terms
+  English list plus the search terms). "user agent", "user-agent" and
+  "useragent" are merged into one token, `user_agent`, before topics and
+  distinctive terms, so they stay apart from "agent". The dashboard shows raw top terms
   first. Hand-written labels can be added to `site/labels.json`, for example
   `{"topics": {"1": "server load"}}`, and appear after the terms.
 - **Timeline:** stories and comments per quarter, per group and per term.
 - **Distinctive terms:** log-odds ratio with an informative Dirichlet prior
-  (Monroe et al. 2008), llms.txt vs. the AI crawlers group. Pay per crawl is
-  excluded because its sample is too small; the dashboard states its counts.
+  (Monroe et al. 2008), llms.txt vs. the AI crawlers group. A term is listed
+  only if it appears in at least 3 different threads within that group. Pay per
+  crawl is excluded because its sample is too small; the dashboard states its
+  counts.
 - **Coverage:** counts per term and per group, group overlap, and each thread's
   share of the corpus.
 

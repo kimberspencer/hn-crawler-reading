@@ -30,6 +30,9 @@ VADER_POS, VADER_NEG = 0.05, -0.05
 # on purpose: its sample (single-digit stories) is too small for the method.
 DISTINCTIVE_GROUPS = ("llms_txt", "ai_crawlers")
 DISTINCTIVE_EXCLUDED = {"pay_per_crawl": "sample too small"}
+# A term is listed for a group only if it occurs in at least this many
+# different threads within that group, so one thread cannot top a column.
+DISTINCTIVE_MIN_THREADS = 3
 
 TONE_NOTE = ("VADER scores the tone of the wording, not the writer's stance. "
              "A sarcastic or technical comment can score positive while opposing "
@@ -229,11 +232,14 @@ def timeline(docs: list[Doc], corpus: Corpus, quarters: list[str]) -> dict:
 
 # ---------------------------------------------------------------- distinctive
 
-def distinctive(docs: list[Doc], vocab: Vocab, min_count: int = 5) -> dict:
+def distinctive(docs: list[Doc], vocab: Vocab, min_count: int = 5,
+                min_threads: int = DISTINCTIVE_MIN_THREADS) -> dict:
     """Log-odds ratio with an informative Dirichlet prior (Monroe, Colaresi &
     Quinn 2008), llms.txt vs. the AI crawlers group. Only documents in one of
     those two groups take part, and they also form the prior. A document in
-    both groups counts on the "this group" side of each comparison."""
+    both groups counts on the "this group" side of each comparison. A term is
+    listed for a group only if it occurs in `min_threads` different threads
+    of that group; z-scores and the prior are unaffected by this filter."""
     excluded = [{"group": g, "reason": why,
                  "stories": sum(d.kind == "story" and g in d.groups for d in docs),
                  "comments": sum(d.kind == "comment" and g in d.groups for d in docs)}
@@ -246,9 +252,12 @@ def distinctive(docs: list[Doc], vocab: Vocab, min_count: int = 5) -> dict:
         c = Counter(vocab.unigrams(d.text))
         doc_counts.append(c)
         total.update(c)
+    threads = {g: defaultdict(set) for g in DISTINCTIVE_GROUPS}   # word -> thread ids
     for d, c in zip(docs, doc_counts):
         for g in d.groups & set(DISTINCTIVE_GROUPS):
             counts[g].update(c)
+            for w in c:
+                threads[g][w].add(d.sid)
     vocab_words = [w for w, n in total.items() if n >= min_count]
     a0 = sum(total[w] for w in vocab_words)
     out = {}
@@ -261,6 +270,8 @@ def distinctive(docs: list[Doc], vocab: Vocab, min_count: int = 5) -> dict:
         nj = sum(rest[w] for w in vocab_words)
         rows = []
         for w in vocab_words:
+            if len(threads[g][w]) < min_threads:
+                continue
             a = total[w]
             yi, yj = counts[g][w], rest[w]
             if ni == 0 or nj == 0:
@@ -278,7 +289,7 @@ def distinctive(docs: list[Doc], vocab: Vocab, min_count: int = 5) -> dict:
                       for z, w, yi, yj in rows[:TOP_DISTINCT] if yi > 0],
         }
     return {"method": "log-odds ratio, informative Dirichlet prior; llms.txt vs. AI crawlers group",
-            "min_count": min_count, "groups": out, "excluded": excluded}
+            "min_count": min_count, "min_threads": min_threads, "groups": out, "excluded": excluded}
 
 
 # ---------------------------------------------------------------- coverage

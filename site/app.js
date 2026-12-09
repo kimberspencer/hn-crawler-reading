@@ -257,7 +257,8 @@
     d3.select("#distinctive-note").text(
       "Words used more in one group than in the other, measured as a log-odds ratio with an " +
       "informative Dirichlet prior (Monroe, Colaresi & Quinn 2008). Bars show the z-score, and the number on the right is " +
-      "the raw count. The search terms themselves and stopwords are excluded. A story that matches both groups, and its " +
+      `the raw count. A term is listed only if it appears in at least ${D.min_threads} different threads within that group, so ` +
+      "one thread's vocabulary can't top a column. The search terms themselves and stopwords are excluded. A story that matches both groups, and its " +
       "comments, counts toward both columns. The smaller group produces smaller z-scores, so compare the " +
       "order within a column, not bar lengths across columns.");
     const grid = d3.select("#dist-grid").html("");
@@ -413,13 +414,15 @@
       "Groups are kept separate. A story that matches several groups counts in each of them, and the overlap table shows how often that happens.",
       "Text preparation: HTML, code blocks, URLs, @mentions and quoted lines (lines starting with \">\", which repeat another commenter) are removed before analysis. " +
         "Usernames that appear as words are scrubbed from the vocabulary: any handle seen in the collected threads that is rare as a word, " +
-        `which came to ${fmt(DATA.privacy.handle_tokens_scrubbed)} token occurrences this run.`,
+        `which came to ${fmt(DATA.privacy.handle_tokens_scrubbed)} token occurrences this run. ` +
+        "\"user agent\", \"user-agent\" and \"useragent\" are merged into one token, user_agent, so they stay separate from \"agent\" as in AI agents.",
       "Stopwords: scikit-learn's English list, a long custom list of conversational filler and web boilerplate, and the search terms themselves.",
       `Topics: TF-IDF (unigrams and bigrams, min_df ${TP.params.min_df}, max_df ${TP.params.max_df}, sublinear tf), then NMF with k = ${TP.k}, nndsvd init and a fixed random state. ` +
         "Topics come from word co-occurrence, not meaning. Refitting on new data can reorder them or change them.",
       "Tone: vaderSentiment's compound score for each document. VADER is a word list tuned on social media, and it measures tone of wording, not stance or agreement.",
       `Distinctive terms: ${DATA.distinctive.method}. Only documents in those two groups take part, and words must appear at least ` +
-        `${DATA.distinctive.min_count} times across them. ` +
+        `${DATA.distinctive.min_count} times across them. A term is listed for a group only if it appears in at least ` +
+        `${DATA.distinctive.min_threads} different threads within that group. ` +
         (DATA.distinctive.excluded || []).map((x) => `${groupLabel[x.group]} is left out because its sample is too small.`).join(" "),
       "No language model reads or summarises the posts. Collected text is treated as data only, and nothing in it is followed as an instruction.",
       "Not published: usernames, pseudonyms, post IDs, links to threads, story body text and comment text. Raw text exists only inside the collection job's memory and is not stored. There is no download or export.",

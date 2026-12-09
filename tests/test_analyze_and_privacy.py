@@ -26,6 +26,52 @@ def test_cleaning():
     assert tokenize("it's robots.txt, 2024 a") == ["it", "robots.txt"]
 
 
+def test_user_agent_single_token():
+    for raw in ["User-Agent: GPTBot", "spoofed user agents", "the useragent string",
+                "User Agent", "user_agent header"]:
+        toks = tokenize(analysis_text(raw))
+        assert "user_agent" in toks, raw
+        assert "agent" not in toks and "agents" not in toks and "user" not in toks, raw
+    toks = tokenize(analysis_text("An AI agent read my user-agent docs"))
+    assert toks.count("agent") == 1 and toks.count("user_agent") == 1
+    # not merged across unrelated words
+    assert "user_agent" not in tokenize(analysis_text("superuser agentic"))
+
+
+def _doc(sid, groups, text, kind="comment"):
+    return analyze.Doc(kind, sid, frozenset(groups), frozenset(), "2025-Q1", text, text)
+
+
+def test_distinctive_min_threads():
+    docs = []
+    # llms.txt: one thread repeats "zebrafish"; "markdown" is spread over 3 threads
+    docs += [_doc(1, {"llms_txt"}, "zebrafish zebrafish zebrafish server") for _ in range(10)]
+    docs += [_doc(sid, {"llms_txt"}, "markdown markdown server") for sid in (2, 3, 4)]
+    # AI crawlers group: threads 5-8
+    docs += [_doc(sid, {"ai_crawlers"}, "bots bots server firewall") for sid in (5, 6, 7, 8)]
+    res = analyze.distinctive(docs, analyze.Vocab(docs, set()))
+    llms = [t["term"] for t in res["groups"]["llms_txt"]["terms"]]
+    assert "markdown" in llms
+    assert "zebrafish" not in llms
+    assert "bots" in [t["term"] for t in res["groups"]["ai_crawlers"]["terms"]]
+    assert res["min_threads"] == 3
+    # with the threshold off, the one-thread word would top the column
+    loose = analyze.distinctive(docs, analyze.Vocab(docs, set()), min_threads=1)
+    assert loose["groups"]["llms_txt"]["terms"][0]["term"] == "zebrafish"
+
+
+def test_listed_terms_meet_thread_threshold(result):
+    _, res, out = result
+    D = out["distinctive"]
+    assert D["min_threads"] == 3
+    vocab = res["vocab"]
+    for g, col in D["groups"].items():
+        for t in col["terms"]:
+            sids = {d.sid for d in res["docs"]
+                    if g in d.groups and t["term"] in vocab.unigrams(d.text)}
+            assert len(sids) >= 3, (g, t["term"])
+
+
 def test_outputs_shapes(result):
     corpus, res, out = result
     assert out["topics"]["k"] >= 1
